@@ -141,13 +141,27 @@ decompress_stream() {
   esac
 }
 
+is_uint() {
+  case "${1:-}" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+}
+
 # Free bytes for scratch under WORK_ROOT. df is right for a PVC. An emptyDir reports the node's free disk instead, so with SCRATCH_LIMIT_BYTES (the emptyDir sizeLimit) the budget is that size minus what WORK_ROOT already holds.
+# awk only picks the KiB field and bash does the arithmetic (64-bit): the mawk in the redis runner (Debian bookworm) prints a computed number above 2^31-1 as a float such as 5.23745e+10, which bash cannot compare, so the check was skipped.
 scratch_free() {
-  local free used cap
-  free="$(df -Pk "${WORK_ROOT}" 2>/dev/null | awk 'NR == 2 {print $4 * 1024}')"
-  if [ -n "${SCRATCH_LIMIT_BYTES:-}" ]; then
-    used="$(du -sk "${WORK_ROOT}" 2>/dev/null | awk '{print $1 * 1024}')"
-    cap=$(( SCRATCH_LIMIT_BYTES - ${used:-0} ))
+  local free="" kib cap
+  kib="$(df -Pk "${WORK_ROOT}" 2>/dev/null | awk 'NR == 2 {print $4}')" || true
+  if is_uint "${kib}"; then
+    free=$(( 10#${kib} * 1024 ))
+  fi
+  if is_uint "${SCRATCH_LIMIT_BYTES:-}"; then
+    kib="$(du -sk "${WORK_ROOT}" 2>/dev/null | awk 'NR == 1 {print $1}')" || true
+    is_uint "${kib}" || kib=0
+    cap=$(( 10#${SCRATCH_LIMIT_BYTES} - 10#${kib} * 1024 ))
+    if [ "${cap}" -lt 0 ]; then
+      cap=0
+    fi
     if [ -z "${free}" ] || [ "${cap}" -lt "${free}" ]; then
       free="${cap}"
     fi
@@ -158,14 +172,14 @@ scratch_free() {
 # Fail before a download when scratch cannot hold it, instead of running out of space (or being evicted) halfway through.
 need_scratch() {
   local need="$1" what="$2" free
-  [ "${need:-0}" -gt 0 ] || return 0
+  is_uint "${need}" && [ "${need}" -gt 0 ] || return 0
   free="$(scratch_free)"
-  if [ -z "${free}" ]; then
+  if ! is_uint "${free}"; then
     log "WARN: cannot read free space on ${WORK_ROOT}; skipping the scratch check"
     return 0
   fi
   if [ "${need}" -gt "${free}" ]; then
-    die "${what} needs about $(human "${need}") of scratch, but ${WORK_ROOT} has $(human "$(( free > 0 ? free : 0 ))") free; raise spec.persistence.size"
+    die "${what} needs about $(human "${need}") of scratch, but ${WORK_ROOT} has $(human "${free}") free; raise spec.persistence.size"
   fi
   log "scratch: ${what} needs about $(human "${need}"); $(human "${free}") free"
 }

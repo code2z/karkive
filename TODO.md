@@ -115,6 +115,7 @@
 - [x] Redis restore: ephemeral `redis-server` + `REPLICAOF` (not SCAN+MIGRATE)
 - [x] Redis restore without an inbound connection: `spec.redisRestoreMethod: PushToTarget` copies the keys out with `SCAN` + `MIGRATE` from a `redis-server` bound to `127.0.0.1`; `PullInTarget` (`REPLICAOF`) stays the default
 - [x] Stream pods with emptyDir scratch get the scratch size added to their ephemeral-storage limit, so the kubelet no longer evicts them at the 1Gi default; Stream restores check free scratch against the object size before downloading
+- [x] The Stream scratch check does the byte arithmetic in bash, not awk: the mawk in the redis runner printed free space above 2^31 as `5.23745e+10`, so Redis restores skipped the check
 - [x] Make S3 sync optional (`spec.s3.enabled`, default true). When false: skip the `s3-sync` container, do not require S3 secret keys or endpoint/bucket. Encrypt still writes `retained/` on the PVC.
 - [x] Pick the latest restore object by S3 LastModified (rclone `lsf --format tp`), not by name. Stream object names carry seconds
 
