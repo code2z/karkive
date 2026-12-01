@@ -31,7 +31,11 @@ jobs:
           cache: true
 
       - name: Generate, vet, and test
+        # ubuntu-latest ships shellcheck; the flag turns TestShellcheck's skip into a failure if it ever goes missing.
+        env:
+          KARKIVE_REQUIRE_SHELLCHECK: "1"
         run: |
+          shellcheck --version
           make generate manifests fmt vet test
           git diff --exit-code
 
