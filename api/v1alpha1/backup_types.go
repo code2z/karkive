@@ -160,6 +160,9 @@ type BackupStatus struct {
 	// LastJob is the most recently finished Job, including failure reason.
 	LastJob *LastJobStatus `json:"lastJob,omitempty"`
 
+	// LastObject is the dump written by the most recent successful Job (Stream mode). A failed Job leaves it unchanged.
+	LastObject *LastObjectStatus `json:"lastObject,omitempty"`
+
 	// Conditions of the Backup. Ready is admission/sync of owned resources.
 	// BackupSucceeded is the last finished Job (Unknown until one exists).
 	// +listType=map

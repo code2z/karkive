@@ -48,6 +48,15 @@ type BackupReconciler struct {
 	Scheme   *runtime.Scheme
 	Recorder record.EventRecorder
 	Config   config.Config
+	// APIReader reads Job pods for status.lastObject without caching every pod. Nil falls back to Client (tests).
+	APIReader client.Reader
+}
+
+func (r *BackupReconciler) podReader() client.Reader {
+	if r.APIReader != nil {
+		return r.APIReader
+	}
+	return r.Client
 }
 
 // +kubebuilder:rbac:groups=karkive.io,resources=backups,verbs=get;list;watch;create;update;patch;delete
@@ -60,6 +69,7 @@ type BackupReconciler struct {
 // +kubebuilder:rbac:groups=core,resources=persistentvolumeclaims,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core,resources=events,verbs=create;patch
+// +kubebuilder:rbac:groups=core,resources=pods,verbs=get;list
 
 func (r *BackupReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	res, err := r.reconcile(ctx, req)
@@ -237,6 +247,12 @@ func (r *BackupReconciler) setStatus(
 	phaseChanged := backup.Status.Phase != phase
 	newLastJob := lastJobStatus(ctx, r.Client, backup.Namespace, resources.LabelBackupName, backup.Name, resources.KindBackup)
 	lastJobChanged := !lastJobEqual(backup.Status.LastJob, newLastJob)
+	newLastObject := backup.Status.LastObject
+	if resources.IsStreamBackup(backup) {
+		newLastObject = lastObjectStatus(ctx, r.podReader(), backup.Namespace, backup.Status.LastObject, newLastJob)
+	}
+	lastObjectChanged := !lastObjectEqual(backup.Status.LastObject, newLastObject)
+	backup.Status.LastObject = newLastObject
 
 	cronChanged := false
 	if cron != nil {
@@ -266,7 +282,7 @@ func (r *BackupReconciler) setStatus(
 	if r.Recorder != nil && shouldRecordEvent(eventType, specChanged, phaseChanged, readyChanged) {
 		r.Recorder.Event(backup, eventType, reason, message)
 	}
-	if !statusNeedsPatch(specChanged, phaseChanged, condChanged, lastJobChanged, cronChanged || holderChanged) {
+	if !statusNeedsPatch(specChanged, phaseChanged, condChanged, lastJobChanged || lastObjectChanged, cronChanged || holderChanged) {
 		return nil
 	}
 	return r.Status().Update(ctx, backup)

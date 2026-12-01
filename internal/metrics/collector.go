@@ -58,6 +58,18 @@ var (
 		[]string{"namespace", "name", "engine", "outcome", "reason", "job_name"},
 		nil,
 	)
+	backupLastSizeDesc = prometheus.NewDesc(
+		"karkive_backup_last_size_bytes",
+		"Size in bytes of the object the most recent successful Job stored (status.lastObject, Stream mode). Absent until one is recorded.",
+		[]string{"namespace", "name", "engine"},
+		nil,
+	)
+	backupLastObjectTimeDesc = prometheus.NewDesc(
+		"karkive_backup_last_object_timestamp_seconds",
+		"Unix time the Job that stored status.lastObject finished. Absent until one is recorded.",
+		[]string{"namespace", "name", "engine"},
+		nil,
+	)
 
 	restoreReadyDesc = prometheus.NewDesc(
 		"karkive_restore_ready",
@@ -123,6 +135,8 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- backupLastJobFailedDesc
 	ch <- backupLastJobDurationDesc
 	ch <- backupLastJobInfoDesc
+	ch <- backupLastSizeDesc
+	ch <- backupLastObjectTimeDesc
 	ch <- restoreReadyDesc
 	ch <- restoreSuspendedDesc
 	ch <- restoreLastScheduleDesc
@@ -172,6 +186,13 @@ func (c *Collector) collectBackup(ch chan<- prometheus.Metric, backup *karkivev1
 		st = jobstatus.Summarize(jobstatus.LastFinished(jobs, backup.Namespace, resources.LabelBackupName, backup.Name, resources.KindBackup))
 	}
 	emitLastJob(ch, st, backupLastJobFailedDesc, backupLastJobDurationDesc, backupLastJobInfoDesc, labels)
+
+	if obj := backup.Status.LastObject; obj != nil && obj.SizeBytes > 0 {
+		ch <- gauge(backupLastSizeDesc, float64(obj.SizeBytes), labels)
+		if t := unixTime(obj.CompletionTime); t > 0 {
+			ch <- gauge(backupLastObjectTimeDesc, t, labels)
+		}
+	}
 }
 
 func (c *Collector) collectRestore(ch chan<- prometheus.Metric, restore *karkivev1alpha1.Restore, jobs []batchv1.Job) {

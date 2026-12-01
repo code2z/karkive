@@ -15,6 +15,10 @@ func lastJobEqual(a, b *karkivev1alpha1.LastJobStatus) bool {
 	return equality.Semantic.DeepEqual(a, b)
 }
 
+func lastObjectEqual(a, b *karkivev1alpha1.LastObjectStatus) bool {
+	return equality.Semantic.DeepEqual(a, b)
+}
+
 func metaTimeEqual(a, b *metav1.Time) bool {
 	return equality.Semantic.DeepEqual(a, b)
 }

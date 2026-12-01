@@ -420,6 +420,12 @@ status:
   lastJob:
     name: karkive-backup-app-postgres-29781240
     outcome: Succeeded   # or Failed, with reason and message
+  lastObject:            # Stream Backups: the dump the last successful Job stored
+    key: app/pgdump/pg_dump-app-2026-11-20-02-00-03.dump.gpg
+    sizeBytes: 1677721
+    durationSeconds: 4
+    jobName: karkive-backup-app-postgres-29781240
+    completionTime: "2026-11-20T02:04:12Z"
   conditions:
     - type: Ready
       status: "True"
@@ -436,6 +442,8 @@ kubectl describe backup app-postgres -n backup
 
 Print columns: engine, schedule, phase, Succeeded, last success (Backup only) and last Job outcome.
 
+`status.lastObject` is set by Stream Backups only. The pod writes the object key, size and duration to its termination message; the operator copies it from the successful pod of the last finished Job, so it needs `get`/`list` on pods. A failed Job, or a Job whose pods are already gone, leaves the previous object in place. The key is `<spec.s3.path>/<name>`, or `retained/<name>` on the volume when S3 is off.
+
 ## Monitoring
 
 The chart exposes `/metrics` on a ClusterIP Service (`:8080`) and `/healthz` + `/readyz` on `:8081`.
@@ -451,12 +459,15 @@ Custom series exist for both kinds (`karkive_backup_*` and `karkive_restore_*`),
 | `…_last_job_failed` | `1` when the last finished Job failed |
 | `…_last_job_duration_seconds` | Wall time of the last finished Job |
 | `…_last_job_info` | Always `1`; labels `outcome`, `reason`, `job_name` |
+| `karkive_backup_last_size_bytes` | Size of the object in `status.lastObject` (Stream Backups; absent until one is recorded) |
+| `karkive_backup_last_object_timestamp_seconds` | When the Job that stored that object finished |
 
 Alerts (with `metrics.prometheusRule.enabled=true`):
 
 - CR not Ready for 15m
 - Last Job failed
 - Backup's last success older than `backupAgingSeconds` (default 8h), and stale past `backupStaleSeconds` (default 36h); suspended Backups are skipped
+- Backup's last object below `backupSizeDropRatio` (default `0.5`) of the largest one in `backupSizeDropWindow` (default `7d`): often an empty or partial dump. `0` turns it off
 - CronJob has scheduled but no Job has finished
 - Missed CronJob schedule (needs kube-state-metrics)
 

@@ -221,3 +221,11 @@ s3_latest() {
   rclone lsf --files-only --format tp --separator '|' --include "${include}" "${S3_PREFIX}/" \
     | sort | tail -n 1 | cut -d'|' -f2-
 }
+
+# Tell the operator which object a Backup stored ($1 key, $2 size in bytes, $3 seconds): key=value lines in the container's termination message, which it copies into status.lastObject. Best effort: a backup that is stored does not fail here.
+report_object() {
+  local f="${TERMINATION_MESSAGE_PATH:-/dev/termination-log}"
+  if ! printf 'object=%s\nsize=%s\nduration=%s\n' "$1" "$2" "$3" 2>/dev/null > "${f}"; then
+    log "WARN: could not write ${f}; status.lastObject keeps the previous object"
+  fi
+}

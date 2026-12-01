@@ -91,6 +91,9 @@ metrics:
     # Dashboard red: no success within this many seconds (default 36h).
     backupStaleSeconds: 129600
     missedScheduleGraceSeconds: 1800
+    # KArkiveBackupSizeDrop fires when the last stored object (karkive_backup_last_size_bytes, Stream Backups) is below this fraction of the largest one in backupSizeDropWindow. Empty or 0 turns the alert off.
+    backupSizeDropRatio: 0.5
+    backupSizeDropWindow: 7d
   grafanaDashboard:
     enabled: false
     labels:
