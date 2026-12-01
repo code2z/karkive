@@ -39,7 +39,7 @@
 
 ## Tests
 
-- [ ] envtest for CronJob apply; shellcheck + bats for pipeline scripts
+- [ ] envtest for CronJob apply
 
 ## Done
 
@@ -116,6 +116,7 @@
 - [x] The Stream scratch check does the byte arithmetic in bash, not awk: the mawk in the redis runner printed free space above 2^31 as `5.23745e+10`, so Redis restores skipped the check
 - [x] Make S3 sync optional (`spec.s3.enabled`, default true). When false: skip the `s3-sync` container, do not require S3 secret keys or endpoint/bucket. Encrypt still writes `retained/` on the PVC.
 - [x] Pick the latest restore object by S3 LastModified (rclone `lsf --format tp`), not by name. Stream object names carry seconds
+- [x] Script checks in Go instead of bats: `TestShellcheck` lints each script as the operator composes it (helper + stage body, `sh` for Stage and `bash` for Stream) and maps findings back to the source file and line; CI requires shellcheck. Behaviour tests run the shared helpers under `dash`/`bash` with stub tools (step markers, `.step-failed` on error, log file, `truthy`, zstd level, decompress by suffix, `s3_latest` by modification time, best-effort `s3_prune`)
 
 ### Speed and size (Stream mode)
 

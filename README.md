@@ -508,13 +508,14 @@ kubectl apply -f config/samples/karkive_v1alpha1_backup.yaml
 | `make generate` | Deepcopy for `api/` |
 | `make manifests` | CRDs, RBAC and webhook manifests, plus the chart's CRD templates |
 | `make test` | `go test ./...` |
+| `make test-scripts` | Pipeline scripts only: `shellcheck` on each script as the operator composes it (skipped when `shellcheck` is not installed) and the script behaviour tests, which run the scripts under `dash`/`bash` with stub tools |
 | `make fmt vet` | `go fmt` / `go vet` |
 | `make docker-build` | Operator image (`IMG`, default `ghcr.io/code2z/karkive:dev`) |
 | `make install` / `uninstall` | Apply / delete CRDs |
 
 CI:
 
-- **CI** (`ci.yaml`, pushes to `main`, tags `v*` and PRs; `docs/` changes skip it): `make generate manifests fmt vet test`, failing on a dirty tree, then builds the `linux/amd64` operator image and lints the chart. Pushes to `main` publish `ghcr.io/code2z/karkive:latest`, `main` and `sha-<sha>`; tags `v*` publish semver tags and push the chart to `oci://ghcr.io/code2z/charts`.
+- **CI** (`ci.yaml`, pushes to `main`, tags `v*` and PRs; `docs/` changes skip it): `make generate manifests fmt vet test`, failing on a dirty tree, with `shellcheck` required, then builds the `linux/amd64` operator image and lints the chart. Pushes to `main` publish `ghcr.io/code2z/karkive:latest`, `main` and `sha-<sha>`; tags `v*` publish semver tags and push the chart to `oci://ghcr.io/code2z/charts`.
 - **Runners** (`runners.yaml`): builds `karkive-runner-<engine>` only when `runner/<engine>/` (or the shared rclone installer) changes. The tag comes from `runner/<engine>/TAG`, `<client><version>-rclone<version>-r<revision>`. A published tag is never overwritten, so bump a version or the `-r` revision with every Dockerfile change, then update `internal/config/config.go` and `defaults.runnerImages` in `values.yaml`.
 - **Pages** (`pages.yaml`): deploys `docs/` to [karkive.ir](https://karkive.ir).
 

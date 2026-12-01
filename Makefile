@@ -22,6 +22,11 @@ run: generate manifests
 test: generate
 	go test ./...
 
+# Pipeline scripts only: shellcheck (when installed) plus the script behaviour tests. CI runs the same test with shellcheck required.
+.PHONY: test-scripts
+test-scripts:
+	go test ./internal/pipeline/
+
 .PHONY: fmt
 fmt:
 	go fmt ./...
