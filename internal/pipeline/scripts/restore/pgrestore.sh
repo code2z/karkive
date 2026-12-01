@@ -9,6 +9,17 @@ pipeline_init
 wait_for "${WORKDIR}/.step-extract-done" "extract"
 already_done_exit "${WORKDIR}/.step-job-done" "pgrestore"
 log "stage start: pgrestore database=${PGDATABASE} host=${PGHOST}:${PGPORT}"
+OWNER_ROLE="${PG_OWNER_ROLE:-${PGDATABASE}}"
+# Identifiers go into SQL quoted ("db", 'db') and into psql -d; reject anything that would need escaping, as Stream mode does. Checked after wait_for so .step-failed is not wiped by cleanup or fetch.
+for id in "${PGDATABASE}" "${OWNER_ROLE}"; do
+  case "$id" in
+    ''|*[!A-Za-z0-9_-]*)
+      log "ERROR: unsupported identifier '${id}': database and owner role names must match [A-Za-z0-9_-]+" >&2
+      mark_failed
+      exit 1
+      ;;
+  esac
+done
 DUMP="${WORKDIR}/dump"
 test -f "$DUMP"
 log "dump file size=$(wc -c < "$DUMP") bytes"
@@ -87,6 +98,11 @@ ensure_role() {
   [ -n "$role" ] || return 0
   case "$role" in
     PUBLIC|CURRENT_USER|SESSION_USER|CURRENT_ROLE|postgres) return 0 ;;
+    # Roles read from the dump go into a DO $$ body; skip names that would need escaping, as Stream mode does.
+    *[!A-Za-z0-9_.-]*)
+      log "WARN: skipping role with unsupported name ${role}"
+      return 0
+      ;;
   esac
   log "ensuring role ${role} (${login})"
   psql -v ON_ERROR_STOP=1 -h "${PGHOST}" -U "${PGUSER}" -d postgres -c "
@@ -99,7 +115,6 @@ ensure_role() {
     \$\$;"
 }
 
-OWNER_ROLE="${PG_OWNER_ROLE:-${PGDATABASE}}"
 log "ensuring dump owner role ${OWNER_ROLE} exists"
 ensure_role "${OWNER_ROLE}" LOGIN
 

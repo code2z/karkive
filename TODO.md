@@ -25,7 +25,6 @@
 ## Security and engines
 
 - [ ] FSGroup per engine, or one shared GID with matching `runAsGroup` (today always Postgres UID 26)
-- [ ] Postgres restore: do not interpolate `${PGDATABASE}` / `${role}` into SQL. Strict `[A-Za-z0-9_]+` or `psql` variables / `quote_ident`
 - [ ] Optional TLS for DB connections (`sslmode` / CA Secret for Postgres and MariaDB; Redis TLS)
 
 ## Features
@@ -135,6 +134,10 @@
 - [x] Event only on create or spec change. Patch status only when phase, conditions, or `lastJob` actually change
 - [x] One owned-resource helper parameterized by kind. One `ImageSet` type instead of `BackupImages` + `RestoreImages`
 - [x] The webhook rejects `spec.job.restartPolicy: Always`: Jobs only allow `Never` or `OnFailure`, so such a CR used to pass admission and then fail at CronJob apply
+
+### Security and engines
+
+- [x] Stage-mode Postgres restore stopped interpolating unchecked identifiers into SQL: like Stream mode, it fails the Job before any `psql` call unless `PGDATABASE` and the owner role match `[A-Za-z0-9_-]+`, and skips roles from the dump outside `[A-Za-z0-9_.-]+` with a `WARN`; identifiers stay quoted as a second layer
 
 ### Features
 
