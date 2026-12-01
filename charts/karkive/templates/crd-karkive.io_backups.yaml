@@ -1018,6 +1018,32 @@ spec:
                     format: date-time
                     type: string
                 type: object
+              lastObject:
+                description: LastObject is the dump written by the most recent successful
+                  Job (Stream mode). A failed Job leaves it unchanged.
+                properties:
+                  completionTime:
+                    description: CompletionTime of that Job.
+                    format: date-time
+                    type: string
+                  durationSeconds:
+                    description: DurationSeconds of dump, compress, encrypt and upload
+                      together.
+                    format: int64
+                    type: integer
+                  jobName:
+                    description: JobName of the Job that wrote the object.
+                    type: string
+                  key:
+                    description: 'Key of the object: <spec.s3.path>/<name> in the
+                      bucket, or retained/<name> on the volume when S3 is off.'
+                    type: string
+                  sizeBytes:
+                    description: SizeBytes of the stored (compressed and encrypted)
+                      object.
+                    format: int64
+                    type: integer
+                type: object
               lastScheduleTime:
                 description: LastScheduleTime copied from the CronJob.
                 format: date-time

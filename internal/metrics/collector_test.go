@@ -323,3 +323,56 @@ func TestCollector_NoSeriesWithoutCRs(t *testing.T) {
 		}
 	}
 }
+
+func TestCollector_LastObjectSize(t *testing.T) {
+	scheme := runtime.NewScheme()
+	if err := karkivev1alpha1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	if err := batchv1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	done := metav1.NewTime(time.Unix(1_800_000_000, 0))
+	withObject := &karkivev1alpha1.Backup{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-postgres", Namespace: "backup"},
+		Spec:       karkivev1alpha1.BackupSpec{Engine: karkivev1alpha1.EnginePostgres},
+		Status: karkivev1alpha1.BackupStatus{LastObject: &karkivev1alpha1.LastObjectStatus{
+			Key: "app/pgdump/pg_dump-app-1.dump.gpg", SizeBytes: 1677721, JobName: "job-1", CompletionTime: &done,
+		}},
+	}
+	without := &karkivev1alpha1.Backup{
+		ObjectMeta: metav1.ObjectMeta{Name: "fresh", Namespace: "backup"},
+		Spec:       karkivev1alpha1.BackupSpec{Engine: karkivev1alpha1.EngineRedis},
+	}
+	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(withObject, without).Build()
+	reg := prometheus.NewPedanticRegistry()
+	reg.MustRegister(&Collector{Client: c})
+	fams, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]map[string]float64{}
+	for _, fam := range fams {
+		for _, m := range fam.Metric {
+			for _, name := range []string{"app-postgres", "fresh"} {
+				if match(m, "backup", name) {
+					if got[name] == nil {
+						got[name] = map[string]float64{}
+					}
+					got[name][fam.GetName()] = m.GetGauge().GetValue()
+				}
+			}
+		}
+	}
+	if v := got["app-postgres"]["karkive_backup_last_size_bytes"]; v != 1677721 {
+		t.Errorf("last_size_bytes=%v", v)
+	}
+	if v := got["app-postgres"]["karkive_backup_last_object_timestamp_seconds"]; v != float64(done.Unix()) {
+		t.Errorf("last_object_timestamp=%v", v)
+	}
+	for _, metric := range []string{"karkive_backup_last_size_bytes", "karkive_backup_last_object_timestamp_seconds"} {
+		if _, ok := got["fresh"][metric]; ok {
+			t.Errorf("%s must be absent until an object is recorded", metric)
+		}
+	}
+}

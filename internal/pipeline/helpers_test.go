@@ -210,3 +210,26 @@ echo after`, map[string]string{"RUN_DIR": run}, stubs)
 		t.Errorf("err=%v, output:\n%s", err, out)
 	}
 }
+
+func TestStreamReportObjectWritesTerminationMessage(t *testing.T) {
+	msg := filepath.Join(t.TempDir(), "termination-log")
+	out, err := runHelpers(t, "bash", streamCommon(t), `report_object "app/pgdump/pg_dump-app-1.dump.gpg" 1677721 4`, map[string]string{"TERMINATION_MESSAGE_PATH": msg}, nil)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	b, err := os.ReadFile(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "object=app/pgdump/pg_dump-app-1.dump.gpg\nsize=1677721\nduration=4\n"; string(b) != want {
+		t.Errorf("got %q, want %q", b, want)
+	}
+}
+
+func TestStreamReportObjectIsBestEffort(t *testing.T) {
+	out, err := runHelpers(t, "bash", streamCommon(t), `report_object key 1 1
+echo after`, map[string]string{"TERMINATION_MESSAGE_PATH": filepath.Join(t.TempDir(), "missing", "termination-log")}, nil)
+	if err != nil || !strings.Contains(out, "WARN: could not write") || !strings.Contains(out, "after") {
+		t.Errorf("err=%v, output:\n%s", err, out)
+	}
+}

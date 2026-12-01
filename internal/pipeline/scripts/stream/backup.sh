@@ -135,6 +135,7 @@ if [ "${s3_enabled}" = true ]; then
     die "upload of ${NAME} not found after rcat"
   fi
   log "uploaded ${NAME} ($(human "${size}")) in $(elapsed "$t")"
+  report_object "${S3_PATH%/}/${NAME}" "${size}" "$(( $(date +%s) - t ))"
   if [ -n "${META:-}" ]; then
     printf '%s\n' "${META}" | rclone rcat "${S3_PREFIX}/${BASE}.meta" || log "WARN: could not upload ${BASE}.meta"
   fi
@@ -149,5 +150,6 @@ else
   mv "${OUT}.part" "${OUT}"
   [ -z "${META:-}" ] || printf '%s\n' "${META}" > "${RETAINED}/${BASE}.meta"
   log "wrote ${OUT} ($(human "$(stat -c %s "${OUT}")")) in $(elapsed "$t")"
+  report_object "retained/${NAME}" "$(stat -c %s "${OUT}")" "$(( $(date +%s) - t ))"
 fi
 log "backup done in $(elapsed "${START}")"

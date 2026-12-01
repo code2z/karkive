@@ -97,4 +97,17 @@ spec:
           annotations:
             summary: CronJob {{`{{ $labels.namespace }}`}}/{{`{{ $labels.cronjob }}`}} missed its next schedule
             description: Requires kube-state-metrics. The next_schedule_time is more than {{ .Values.metrics.prometheusRule.missedScheduleGraceSeconds }}s in the past.
+        {{- with .Values.metrics.prometheusRule.backupSizeDropRatio }}
+        - alert: KArkiveBackupSizeDrop
+          # Compares the newest object with the largest one of the window. Only Stream Backups report a size. A dump that shrinks this much is often empty or partial (wrong database, lost permissions, truncated tables).
+          expr: |-
+            karkive_backup_last_size_bytes
+            < {{ . }} * max_over_time(karkive_backup_last_size_bytes[{{ $.Values.metrics.prometheusRule.backupSizeDropWindow }}])
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Backup {{`{{ $labels.namespace }}`}}/{{`{{ $labels.name }}`}} is much smaller than before
+            description: The last stored object is {{`{{ $value | humanize1024 }}`}}B, below {{ . }} times the largest one in the last {{ $.Values.metrics.prometheusRule.backupSizeDropWindow }} (engine={{`{{ $labels.engine }}`}}). Check that the dump is complete.
+        {{- end }}
 {{- end }}

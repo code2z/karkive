@@ -8,7 +8,7 @@
 
 - [ ] Postgres restore without scratch: `pg_restore --jobs` needs a seekable file, so the decrypted dump lands on the volume once. Stream straight into `pg_restore` when `jobs: 1`, and size the volume from the last object size otherwise (needs `status.lastObject` and `backupRef`)
 - [ ] MariaDB parallel dump/restore with `mydumper` / `myloader` (per-table files, zstd) behind `jobs > 1`
-- [ ] Record the last object in `status.lastObject` (key, size, checksum, duration, compression ratio) and expose `karkive_backup_last_size_bytes`; alert on a sudden size drop. A Restore can default to it
+- [ ] `status.lastObject` follow-ups: add the checksum (with upload verification below) and the compression ratio, and let a Restore default to it (needs `backupRef`)
 - [ ] Verify each upload: `rclone check --download` of the object against a sha256 computed in the pipe (`tee >(sha256sum)`), stored in the `.meta` sidecar
 - [ ] Bandwidth and IO limits for big dumps (`rclone --bwlimit`, `ionice`, `pg_dump --jobs` capped by DB CPU) so a backup does not starve the primary; prefer a read replica host (`spec.database.readHost`)
 - [ ] Continuous archiving for Postgres (WAL via the CNPG Barman/plugin path) for point-in-time recovery; keep logical dumps for portability
@@ -126,6 +126,7 @@
 - [x] Per-engine runner images, built in CI only when `runner/<engine>/` changes
 - [x] Encrypt with `age` (X25519 public key) instead of symmetric gpg: Backups hold only the public key, Restores hold the private key; also faster than gpg on large streams. Covers public-key encryption, so no GPG keypair mode is planned
 - [x] `Stream` is the default `spec.pipeline.mode`; `Stage` stays available as an opt-in
+- [x] `status.lastObject` on Stream Backups (key, size, duration, Job, completion time): the pod writes it to its termination message and the operator reads it from the successful pod of the last finished Job; a failed Job or a deleted pod keeps the previous object. Exposed as `karkive_backup_last_size_bytes` and `karkive_backup_last_object_timestamp_seconds`, with alert `KArkiveBackupSizeDrop` (below half the largest object of the last 7 days by default)
 
 ### API and controller
 

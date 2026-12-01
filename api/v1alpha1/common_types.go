@@ -339,3 +339,21 @@ type LastJobStatus struct {
 	// CompletionTime when the Job finished (or the condition transition time).
 	CompletionTime *metav1.Time `json:"completionTime,omitempty"`
 }
+
+// LastObjectStatus is the dump the most recent successful Backup Job wrote, as reported by its pod (Stream mode).
+type LastObjectStatus struct {
+	// Key of the object: <spec.s3.path>/<name> in the bucket, or retained/<name> on the volume when S3 is off.
+	Key string `json:"key,omitempty"`
+
+	// SizeBytes of the stored (compressed and encrypted) object.
+	SizeBytes int64 `json:"sizeBytes,omitempty"`
+
+	// DurationSeconds of dump, compress, encrypt and upload together.
+	DurationSeconds int64 `json:"durationSeconds,omitempty"`
+
+	// JobName of the Job that wrote the object.
+	JobName string `json:"jobName,omitempty"`
+
+	// CompletionTime of that Job.
+	CompletionTime *metav1.Time `json:"completionTime,omitempty"`
+}
