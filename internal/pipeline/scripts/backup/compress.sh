@@ -1,6 +1,6 @@
 set -eu
 umask 0002
-STAGE=compress
+STAGE='compress'
 # Shared PVC is reused across Jobs; scope scratch to this pod
 # so peers never see stale .step-* markers from a prior run.
 DATA_ROOT="${DATA_DIR:-${PGDUMP_DIR:?DATA_DIR or PGDUMP_DIR required}}"
@@ -16,6 +16,8 @@ case "${DUMP_PREFIX}" in
   pvcdump)   PLAIN_GLOB='pvcdump-*.tar' ;;
   *)         PLAIN_GLOB='pg_dump-*.pgdump' ;;
 esac
+# PLAIN_GLOB is a glob and must expand.
+# shellcheck disable=SC2086
 ls "${DATA_DIR}"/${PLAIN_GLOB} >/dev/null 2>&1 || {
   log "ERROR: no ${PLAIN_GLOB} after dump marker" >&2
   mark_failed

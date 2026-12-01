@@ -1,3 +1,5 @@
+# shellcheck disable=SC3028
+# SC3028 above, for every Stage script: HOSTNAME is not a POSIX sh variable, but the container runtime sets it to the pod name, which names each pod's scratch directory.
 # Shared pipeline helpers. Callers set STAGE and DATA_DIR (backup) or WORKDIR
 # (restore), then pipeline_init.
 
@@ -55,7 +57,7 @@ pipeline_init() {
       chmod 666 "${LOG_FILE}" 2>/dev/null || true
     fi
   fi
-  trap 'ec=$?; [ "$ec" -eq 0 ] || mark_failed' EXIT
+  trap '[ "$?" -eq 0 ] || mark_failed' EXIT
 }
 
 prune_pipeline_logs() {

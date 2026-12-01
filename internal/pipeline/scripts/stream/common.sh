@@ -44,6 +44,8 @@ stream_init() {
     : > "${LOG_FILE}"
   fi
   encryption_init
+  # rc is assigned inside the trap string.
+  # shellcheck disable=SC2154
   trap 'rc=$?; rm -rf "${RUN_DIR}"; [ "$rc" -eq 0 ] || log "ERROR: failed with exit ${rc}"; exit "$rc"' EXIT
 }
 

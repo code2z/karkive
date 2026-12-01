@@ -80,6 +80,8 @@ FILTERED="${WORKDIR}/dump.filtered.sql"
   echo "SET SESSION unique_checks=0;"
   echo "SET SESSION foreign_key_checks=0;"
   echo "SET SESSION autocommit=0;"
+  # The backticks quote MariaDB identifiers; nothing here should expand.
+  # shellcheck disable=SC2016
   sed -E \
     -e '/^SET[[:space:]]+@@GLOBAL\.GTID_PURGED/d' \
     -e '/^SET[[:space:]]+@@SESSION\.SQL_LOG_BIN/d' \
