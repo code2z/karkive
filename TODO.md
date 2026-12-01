@@ -138,6 +138,7 @@
 ### Security and engines
 
 - [x] Stage-mode Postgres restore stopped interpolating unchecked identifiers into SQL: like Stream mode, it fails the Job before any `psql` call unless `PGDATABASE` and the owner role match `[A-Za-z0-9_-]+`, and skips roles from the dump outside `[A-Za-z0-9_.-]+` with a `WARN`; identifiers stay quoted as a second layer
+- [x] Stream-mode Postgres restore stopped trusting the TimescaleDB version in the `.meta` sidecar: a `SRC_TS_VERSION` outside `[0-9]+(.[0-9]+)*(-[A-Za-z0-9]+)?` (ASCII) is ignored with a `WARN`, and the restore falls back to the target's default version as when the `.meta` is missing, so whoever can write the bucket can no longer inject SQL through it
 
 ### Features
 

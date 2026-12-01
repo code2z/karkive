@@ -89,7 +89,7 @@ restore_postgres() {
   # TimescaleDB: install the source's extension version, load in restore mode, then update.
   local meta ts_ver=""
   meta="$(rclone cat "${S3_PREFIX}/${OBJ%."${ENC_EXT}"}.meta" 2>/dev/null || true)"
-  ts_ver="$(printf '%s\n' "$meta" | sed -n 's/^SRC_TS_VERSION=//p')"
+  ts_ver="$(meta_ts_version "$meta")"
   pg_restore --list "${dump}" > "${RUN_DIR}/toc.all"
   if [ -z "${ts_ver}" ] && grep -qE ' EXTENSION - "?timescaledb"?( |$)' "${RUN_DIR}/toc.all"; then
     ts_ver="$(q -d postgres -c "SELECT default_version FROM pg_available_extensions WHERE name = 'timescaledb'")"
@@ -154,6 +154,19 @@ restore_postgres() {
     log "ANALYZE in $(elapsed "$t")"
   fi
   log "database size $(q -d postgres -c "SELECT pg_size_pretty(pg_database_size('${db}'))")"
+}
+
+# SRC_TS_VERSION from a .meta sidecar ($1). It goes into SQL literals, and the .meta is a plain object that anyone who can write the bucket can replace, so a value that is not a TimescaleDB version (2.14.2, 2.0.0-rc4, 2.33.0-dev) is dropped with a WARN; restore_postgres then falls back to the target's default version, as when the .meta is missing.
+# LC_ALL=C keeps the classes ASCII: in the runner's en_US.UTF-8, [A-Za-z] also matches letters such as é.
+meta_ts_version() {
+  local LC_ALL=C v
+  v="$(printf '%s\n' "$1" | sed -n 's/^SRC_TS_VERSION=//p')"
+  [ -n "$v" ] || return 0
+  if [[ "$v" =~ ^[0-9]+(\.[0-9]+)*(-[A-Za-z0-9]+)?$ ]]; then
+    printf '%s\n' "$v"
+  else
+    log "WARN: ignoring SRC_TS_VERSION '${v}' in the .meta: not a TimescaleDB version"
+  fi
 }
 
 ensure_role() {
