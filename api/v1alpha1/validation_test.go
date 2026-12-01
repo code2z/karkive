@@ -306,6 +306,58 @@ func TestValidateJobRestartPolicy(t *testing.T) {
 	}
 }
 
+func TestValidateRestoreIdentifiers(t *testing.T) {
+	restore := func(engine Engine, name, owner string) RestoreSpec {
+		r := RestoreSpec{Engine: engine, Schedule: "0 2 * * *", Database: DatabaseSpec{Host: "h", Name: name, OwnerRole: owner}, S3: S3Spec{Path: "p"}, SecretRef: corev1.LocalObjectReference{Name: "s"},
+			PostgresSecret: &SecretKeySelector{Name: "pg"}, MariaDBSecret: &SecretKeySelector{Name: "my"}, RedisSecret: &SecretKeySelector{Name: "r"}}
+		return r
+	}
+	bad := []string{`app"db`, "app'db", "app db", "a=b", "app.db", "données", "app\ndb", "x`y"}
+
+	for _, engine := range []Engine{"", EnginePostgres, EngineMariaDB} {
+		for _, name := range []string{"app_db", "my-app", "App01"} {
+			if err := ValidateRestoreSpec(restore(engine, name, "")); err != nil {
+				t.Errorf("%q name %q: %v", engine, name, err)
+			}
+		}
+		for _, name := range bad {
+			err := ValidateRestoreSpec(restore(engine, name, ""))
+			if err == nil || !strings.Contains(err.Error(), "spec.database.name must match [A-Za-z0-9_-]+") {
+				t.Errorf("%q name %q: err=%v", engine, name, err)
+			}
+		}
+	}
+	for _, engine := range []Engine{"", EnginePostgres} {
+		for _, owner := range []string{"", "app_db", "my-app"} {
+			if err := ValidateRestoreSpec(restore(engine, "app", owner)); err != nil {
+				t.Errorf("%q ownerRole %q: %v", engine, owner, err)
+			}
+		}
+		for _, owner := range bad {
+			err := ValidateRestoreSpec(restore(engine, "app", owner))
+			if err == nil || !strings.Contains(err.Error(), "spec.database.ownerRole must match [A-Za-z0-9_-]+") {
+				t.Errorf("%q ownerRole %q: err=%v", engine, owner, err)
+			}
+		}
+	}
+	// Redis uses the name only as a label, and only Postgres reads ownerRole: both stay unchecked there, as before.
+	for _, s := range []RestoreSpec{restore(EngineRedis, "cache.v2 main", ""), restore(EngineRedis, "cache", `o"wner`), restore(EngineMariaDB, "app", `o"wner`)} {
+		if err := ValidateRestoreSpec(s); err != nil {
+			t.Errorf("%s name %q owner %q: %v", s.Engine, s.Database.Name, s.Database.OwnerRole, err)
+		}
+	}
+
+	// Backup is unchanged: existing CRs with such names keep passing admission.
+	for _, engine := range []Engine{EnginePostgres, EngineMariaDB, EngineRedis} {
+		for _, name := range bad {
+			b := BackupSpec{Engine: engine, Schedule: "0 2 * * *", Database: DatabaseSpec{Host: "h", Name: name, OwnerRole: name}, S3: S3Spec{Path: "p"}, SecretRef: corev1.LocalObjectReference{Name: "s"}}
+			if err := ValidateBackupSpec(b); err != nil {
+				t.Errorf("backup %s name %q: %v", engine, name, err)
+			}
+		}
+	}
+}
+
 func TestPipelineModeDefaultsToStream(t *testing.T) {
 	var nilSpec *PipelineSpec
 	for _, p := range []*PipelineSpec{nilSpec, {}} {

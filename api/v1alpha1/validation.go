@@ -2,6 +2,7 @@ package v1alpha1
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -66,6 +67,9 @@ func ValidateRestoreSpec(spec RestoreSpec) error {
 	if spec.Database.Name == "" {
 		return fmt.Errorf("spec.database.name is required")
 	}
+	if err := validateRestoreIdentifiers(spec); err != nil {
+		return err
+	}
 	if !spec.S3.EnabledOrDefault() {
 		return fmt.Errorf("spec.s3.enabled cannot be false; restore from local retained dumps is not implemented")
 	}
@@ -102,6 +106,26 @@ func ValidateRestoreSpec(spec RestoreSpec) error {
 		return err
 	}
 	return validatePipeline(spec.Pipeline)
+}
+
+// restoreIdentifier is the database and owner role rule of the restore scripts (stream/restore.sh, restore/pgrestore.sh, restore/mysqlrestore.sh), which put these names into SQL. Kept equal to it so the webhook is never stricter than the Job.
+var restoreIdentifier = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// validateRestoreIdentifiers checks the Postgres database and owner role and the MariaDB database name. Redis only uses spec.database.name as a label, so it is not checked; ownerRole is left alone outside Postgres, where nothing reads it.
+func validateRestoreIdentifiers(spec RestoreSpec) error {
+	switch spec.Engine {
+	case EngineRedis:
+		return nil
+	case EngineMariaDB:
+	default:
+		if r := spec.Database.OwnerRole; r != "" && !restoreIdentifier.MatchString(r) {
+			return fmt.Errorf("spec.database.ownerRole must match [A-Za-z0-9_-]+")
+		}
+	}
+	if !restoreIdentifier.MatchString(spec.Database.Name) {
+		return fmt.Errorf("spec.database.name must match [A-Za-z0-9_-]+")
+	}
+	return nil
 }
 
 func validateRedisRestoreMethod(spec RestoreSpec) error {

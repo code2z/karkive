@@ -314,7 +314,7 @@ spec:
 | `spec.dropDatabaseIfExists` | `false` | Replace a non-empty target. When false (the default), a non-empty target fails the Job; an empty or missing one is created |
 | `spec.redisRestoreMethod` | `PullInTarget` | Redis only: `PullInTarget` (the target `REPLICAOF`s the Job pod) or `PushToTarget` (the Job pod copies the keys to the target; Stream only). See below |
 | `spec.stripPgAuditExtension` | `true` | Skip pgAudit extension, event-trigger and function DDL (Postgres) |
-| `spec.database.ownerRole` | `database.name` | Postgres owner of the recreated database |
+| `spec.database.ownerRole` | `database.name` | Postgres owner of the recreated database. Letters, digits, `_` and `-` only |
 | `spec.persistence` | PVC, `1Gi` | Scratch. Postgres custom/directory dumps land here once, because `pg_restore --jobs` needs a seekable file; Redis writes the RDB here. The Job checks free space against the object size before downloading and fails at once if it does not fit |
 | `spec.pipeline.jobs` | `2` | `pg_restore` / `vacuumdb --jobs` (Stream) |
 | `spec.job.backoffLimit` | `1` | Fail fast |
@@ -324,8 +324,8 @@ spec:
 
 Per engine:
 
-- **Postgres.** The target database is recreated from `template0` with `ownerRole` as owner. Roles the dump references are created `NOLOGIN` when missing. Database and owner names must match `[A-Za-z0-9_-]+`.
-- **MariaDB.** The database is recreated with utf8mb4, any target name works, and `DEFINER`s become `CURRENT_USER`; GTID and `SQL_LOG_BIN` lines are dropped.
+- **Postgres.** The target database is recreated from `template0` with `ownerRole` as owner. Roles the dump references are created `NOLOGIN` when missing. Database and owner names must match `[A-Za-z0-9_-]+`. The webhook rejects other Postgres and MariaDB restore names at admission; Backups are not checked.
+- **MariaDB.** The database is recreated with utf8mb4, any target name matching `[A-Za-z0-9_-]+` works, and `DEFINER`s become `CURRENT_USER`; GTID and `SQL_LOG_BIN` lines are dropped.
 - **Redis.** The RDB loads into a `redis-server` in the Job pod on `:6380`, then `spec.redisRestoreMethod` moves it into the target. A non-empty target (keys in any database) is replaced only with `dropDatabaseIfExists`.
   - `PullInTarget` (default): the target runs `REPLICAOF` against the Job pod, then `REPLICAOF NO ONE`. It must be able to connect to the Job pod on `:6380` and allow `REPLICAOF` and `CONFIG SET`. Fast, one bulk transfer.
   - `PushToTarget`: the in-pod server listens on `127.0.0.1` only, and the Job copies every database with `SCAN` + `MIGRATE COPY REPLACE` (100 keys per call, TTLs kept). Only the Job pod connects out, so it works through NetworkPolicies, to targets outside the cluster and to services that block `REPLICAOF`. The target needs `RESTORE`, plus `FLUSHALL` to replace a non-empty dataset. Clients see the target fill up rather than switch in one step. Keys containing a newline are not copied; the key count check then fails the Job. Stream mode only.
