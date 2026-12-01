@@ -211,6 +211,8 @@ restore_mariadb() {
   {
     echo "SET SESSION unique_checks=0; SET SESSION foreign_key_checks=0; SET SESSION autocommit=0;"
     # Stage-mode dumps use --databases (CREATE DATABASE + USE <source>): drop those so the data lands in the target name.
+    # The backticks quote MariaDB identifiers; nothing here should expand.
+    # shellcheck disable=SC2016
     fetch | decompress_stream "${OBJ}" | sed -E \
       -e '/^CREATE DATABASE /d' \
       -e '/^USE `[^`]*`;$/d' \
@@ -324,6 +326,8 @@ redis_push_to_target() {
     t=$(date +%s)
     log "db${db}: pushing ${n} keys to ${REDIS_HOST}:${REDIS_PORT:-6379} with MIGRATE"
     if ! {
+      # RESP framing: $6 is a literal bulk-string length, not a variable.
+      # shellcheck disable=SC2016
       printf '*2\r\n$6\r\nSELECT\r\n$%d\r\n%s\r\n' "${#db}" "${db}"
       local_redis -n "${db}" --scan --count 1000 < /dev/null | redis_migrate_resp "${db}"
     } | local_redis --pipe --pipe-timeout 0 > "${RUN_DIR}/push.out" 2> "${RUN_DIR}/push.err"; then

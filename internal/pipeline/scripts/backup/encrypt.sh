@@ -16,6 +16,8 @@ case "${DUMP_PREFIX}" in
   pvcdump)   GZ_GLOB='pvcdump-*.tar.gz' ;;
   *)         GZ_GLOB='pg_dump-*.pgdump.gz' ;;
 esac
+# GZ_GLOB is a glob and must expand.
+# shellcheck disable=SC2086
 ls "${DATA_DIR}"/${GZ_GLOB} >/dev/null 2>&1 || {
   log "ERROR: no ${GZ_GLOB} after compress marker" >&2
   mark_failed
