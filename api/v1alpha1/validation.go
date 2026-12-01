@@ -222,9 +222,9 @@ func validateJobPolicy(job *JobPolicy) error {
 		return fmt.Errorf("spec.job.concurrencyPolicy must be Allow, Forbid, or Replace")
 	}
 	switch job.RestartPolicy {
-	case "", corev1.RestartPolicyAlways, corev1.RestartPolicyOnFailure, corev1.RestartPolicyNever:
+	case "", corev1.RestartPolicyOnFailure, corev1.RestartPolicyNever:
 	default:
-		return fmt.Errorf("spec.job.restartPolicy must be Always, OnFailure, or Never")
+		return fmt.Errorf("spec.job.restartPolicy must be OnFailure or Never")
 	}
 	return nil
 }

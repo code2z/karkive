@@ -17,7 +17,6 @@
 
 ## API and controller
 
-- [ ] Reject `spec.job.restartPolicy: Always` in the webhook (Jobs cannot use it; `validateJob` still accepts it). The default is already Never
 - [ ] Restore `spec.schedule` optional. Empty → create a suspended CronJob for `kubectl create job --from=…`
 - [ ] Watch Secrets (`secretRef` + restore target secret) instead of 30s requeue on NotFound
 - [ ] `spec.backupRef` on Restore: inherit engine, S3 path, and encryption settings from a Backup
@@ -135,6 +134,7 @@
 - [x] Prefix owned names by kind: `karkive-backup-<name>` and `karkive-restore-<name>` (breaking: migrate or document rename). Alternative: webhook uniqueness across kinds — weaker, still share one CronJob name if both CRs are `app-postgres`
 - [x] Event only on create or spec change. Patch status only when phase, conditions, or `lastJob` actually change
 - [x] One owned-resource helper parameterized by kind. One `ImageSet` type instead of `BackupImages` + `RestoreImages`
+- [x] The webhook rejects `spec.job.restartPolicy: Always`: Jobs only allow `Never` or `OnFailure`, so such a CR used to pass admission and then fail at CronJob apply
 
 ### Features
 

@@ -273,6 +273,39 @@ func TestValidateEncryption(t *testing.T) {
 	}
 }
 
+func TestValidateJobRestartPolicy(t *testing.T) {
+	b := BackupSpec{Schedule: "0 2 * * *", Database: DatabaseSpec{Host: "h", Name: "d"}, S3: S3Spec{Path: "p"}, SecretRef: corev1.LocalObjectReference{Name: "s"}}
+	r := RestoreSpec{Schedule: "0 2 * * *", Database: DatabaseSpec{Host: "h", Name: "d"}, S3: S3Spec{Path: "p"}, SecretRef: corev1.LocalObjectReference{Name: "s"}, PostgresSecret: &SecretKeySelector{Name: "pg"}}
+	if err := validateJobPolicy(nil); err != nil {
+		t.Errorf("nil job: %v", err)
+	}
+	for _, p := range []corev1.RestartPolicy{"", corev1.RestartPolicyNever, corev1.RestartPolicyOnFailure} {
+		if err := validateJobPolicy(&JobPolicy{RestartPolicy: p}); err != nil {
+			t.Errorf("restartPolicy %q: %v", p, err)
+		}
+		b.Job, r.Job = &JobPolicy{RestartPolicy: p}, &JobPolicy{RestartPolicy: p}
+		if err := ValidateBackupSpec(b); err != nil {
+			t.Errorf("backup restartPolicy %q: %v", p, err)
+		}
+		if err := ValidateRestoreSpec(r); err != nil {
+			t.Errorf("restore restartPolicy %q: %v", p, err)
+		}
+	}
+	// Jobs only allow Never and OnFailure; Always would fail at CronJob apply.
+	for _, p := range []corev1.RestartPolicy{corev1.RestartPolicyAlways, "never", "Sometimes"} {
+		if err := validateJobPolicy(&JobPolicy{RestartPolicy: p}); err == nil || !strings.Contains(err.Error(), "spec.job.restartPolicy") {
+			t.Errorf("restartPolicy %q: err=%v", p, err)
+		}
+		b.Job, r.Job = &JobPolicy{RestartPolicy: p}, &JobPolicy{RestartPolicy: p}
+		if err := ValidateBackupSpec(b); err == nil || !strings.Contains(err.Error(), "spec.job.restartPolicy") {
+			t.Errorf("backup restartPolicy %q: err=%v", p, err)
+		}
+		if err := ValidateRestoreSpec(r); err == nil || !strings.Contains(err.Error(), "spec.job.restartPolicy") {
+			t.Errorf("restore restartPolicy %q: err=%v", p, err)
+		}
+	}
+}
+
 func TestPipelineModeDefaultsToStream(t *testing.T) {
 	var nilSpec *PipelineSpec
 	for _, p := range []*PipelineSpec{nilSpec, {}} {
