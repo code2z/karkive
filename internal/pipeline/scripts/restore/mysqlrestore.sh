@@ -17,6 +17,14 @@ USER="${MYSQL_USER:-}"
 : "${HOST:?MYSQL_HOST required}"
 : "${USER:?MYSQL_USER required}"
 export MYSQL_PWD="${MYSQL_PWD:-${MYSQL_PASSWORD:?MYSQL_PWD or MYSQL_PASSWORD required}}"
+# The name goes into SQL quoted ('db', `db`) and into --database; reject anything that would need escaping, as Stream mode does. Checked after wait_for so .step-failed is not wiped by cleanup or fetch.
+case "${DB}" in
+  ''|*[!A-Za-z0-9_-]*)
+    log "ERROR: unsupported database name '${DB}': MariaDB database names must match [A-Za-z0-9_-]+" >&2
+    mark_failed
+    exit 1
+    ;;
+esac
 
 log "stage start: restore database=${DB} host=${HOST}:${PORT}"
 # Scratch artifact is dump (engine-neutral) for all engines (fetch/decrypt/extract stay shared).
