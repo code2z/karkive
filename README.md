@@ -333,7 +333,7 @@ Per engine:
 
 ## Secrets
 
-The operator does not create or mutate Secrets. Apply them yourself in the CR's namespace. A missing Secret leaves the CR `Pending` (rechecked every 30s); a missing key sets it to `Error`.
+The operator does not create or mutate Secrets. Apply them yourself in the CR's namespace. A missing Secret leaves the CR `Pending`; a missing key sets it to `Error`. Both are rechecked every 30s, since the operator does not watch Secrets: a SealedSecret that adds a key after the CR needing it (for example `age_recipient` when switching to age) is picked up on the next check.
 
 **Backup** (`spec.secretRef`):
 

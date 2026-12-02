@@ -83,7 +83,11 @@ func (r *RestoreReconciler) reconcile(ctx context.Context, req ctrl.Request) (ct
 			}
 			return ctrl.Result{RequeueAfter: secretRequeue}, nil
 		}
-		return ctrl.Result{}, r.setStatus(ctx, restore, karkivev1alpha1.RestorePhaseError, metav1.ConditionFalse, "SecretInvalid", err.Error(), corev1.EventTypeWarning, nil, "")
+		// Requeue: Secrets are not watched (see the Backup controller).
+		if statusErr := r.setStatus(ctx, restore, karkivev1alpha1.RestorePhaseError, metav1.ConditionFalse, "SecretInvalid", err.Error(), corev1.EventTypeWarning, nil, ""); statusErr != nil {
+			return ctrl.Result{}, statusErr
+		}
+		return ctrl.Result{RequeueAfter: secretRequeue}, nil
 	}
 
 	if err := r.ensureTargetSecret(ctx, restore); err != nil {
@@ -95,7 +99,10 @@ func (r *RestoreReconciler) reconcile(ctx context.Context, req ctrl.Request) (ct
 			}
 			return ctrl.Result{RequeueAfter: secretRequeue}, nil
 		}
-		return ctrl.Result{}, r.setStatus(ctx, restore, karkivev1alpha1.RestorePhaseError, metav1.ConditionFalse, "TargetSecretInvalid", err.Error(), corev1.EventTypeWarning, nil, "")
+		if statusErr := r.setStatus(ctx, restore, karkivev1alpha1.RestorePhaseError, metav1.ConditionFalse, "TargetSecretInvalid", err.Error(), corev1.EventTypeWarning, nil, ""); statusErr != nil {
+			return ctrl.Result{}, statusErr
+		}
+		return ctrl.Result{RequeueAfter: secretRequeue}, nil
 	}
 
 	owned := resources.RestoreOwnedName(restore)

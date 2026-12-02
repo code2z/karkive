@@ -108,7 +108,11 @@ func (r *BackupReconciler) reconcile(ctx context.Context, req ctrl.Request) (ctr
 			}
 			return ctrl.Result{RequeueAfter: secretRequeue}, nil
 		}
-		return ctrl.Result{}, r.setStatus(ctx, backup, karkivev1alpha1.BackupPhaseError, metav1.ConditionFalse, "SecretInvalid", err.Error(), corev1.EventTypeWarning, nil, "")
+		// Requeue: the controller does not watch Secrets, and a Secret that is missing a key is usually still being updated (a SealedSecret unsealed after the CR that needs the new key was applied).
+		if statusErr := r.setStatus(ctx, backup, karkivev1alpha1.BackupPhaseError, metav1.ConditionFalse, "SecretInvalid", err.Error(), corev1.EventTypeWarning, nil, ""); statusErr != nil {
+			return ctrl.Result{}, statusErr
+		}
+		return ctrl.Result{RequeueAfter: secretRequeue}, nil
 	}
 
 	owned := resources.BackupOwnedName(backup)
