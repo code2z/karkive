@@ -355,7 +355,7 @@ app-postgres   postgres   0 2 * * *     Ready   <span class="ok">True</span>
         <header class="section-head">
           <p class="eyebrow">Observability</p>
           <h2>Know the state of every archive.</h2>
-          <p>Prometheus metrics per namespace, name and engine. The chart can install a ServiceMonitor, alert rules and this Grafana dashboard. One Prometheus for many clusters? Name the label that tells them apart and the dashboard keeps them apart.</p>
+          <p>Prometheus metrics per namespace, name and engine, including the size of every stored dump. The chart can install a ServiceMonitor, alert rules and this Grafana dashboard. One Prometheus for many clusters? Name the label that tells them apart and the dashboard keeps them apart.</p>
         </header>
 
         <div class="dashboard" aria-label="Preview of the KArkive Grafana dashboard (sample data)">
@@ -377,6 +377,7 @@ app-postgres   postgres   0 2 * * *     Ready   <span class="ok">True</span>
             <article class="dash-stat"><span>Restores ready</span><strong>3<small> / 3</small></strong><i class="good">✓ synced</i></article>
             <article class="dash-stat"><span>Last job failed</span><strong>0</strong><i class="good">✓ healthy</i></article>
             <article class="dash-stat"><span>Stale backups</span><strong>0</strong><i class="good">✓ within 36h</i></article>
+            <article class="dash-stat"><span>Size drops</span><strong>0</strong><i class="good">✓ sizes steady</i></article>
             <article class="dash-stat"><span>Suspended</span><strong>2</strong><i class="paused">⏸ by spec</i></article>
           </div>
 
@@ -395,10 +396,10 @@ app-postgres   postgres   0 2 * * *     Ready   <span class="ok">True</span>
 
           <div class="dash-table" role="table" aria-label="Last job per CR (sample data)">
             <div class="dash-card-head"><span>Last job</span><small>sample data</small></div>
-            <div class="job-row job-labels" role="row"><span role="columnheader">Kind / name</span><span role="columnheader">Engine</span><span role="columnheader">Outcome</span><span role="columnheader">Duration</span><span role="columnheader">Success age</span></div>
-            <div class="job-row" role="row"><span role="cell"><b>Backup</b> app-postgres</span><span role="cell">postgres</span><span role="cell" class="status success">✓ Succeeded</span><span role="cell">42s</span><span role="cell">2h 14m</span></div>
-            <div class="job-row" role="row"><span role="cell"><b>Backup</b> cache-redis</span><span role="cell">redis</span><span role="cell" class="status success">✓ Succeeded</span><span role="cell">8s</span><span role="cell">5h 02m</span></div>
-            <div class="job-row" role="row"><span role="cell"><b>Restore</b> staging-db</span><span role="cell">mariadb</span><span role="cell" class="status success">✓ Succeeded</span><span role="cell">61s</span><span role="cell">19h 41m</span></div>
+            <div class="job-row job-labels" role="row"><span role="columnheader">Kind / name</span><span role="columnheader">Engine</span><span role="columnheader">Outcome</span><span role="columnheader">Duration</span><span role="columnheader">Success age</span><span role="columnheader">Last object</span></div>
+            <div class="job-row" role="row"><span role="cell"><b>Backup</b> app-postgres</span><span role="cell">postgres</span><span role="cell" class="status success">✓ Succeeded</span><span role="cell">42s</span><span role="cell">2h 14m</span><span role="cell">1.6 GiB</span></div>
+            <div class="job-row" role="row"><span role="cell"><b>Backup</b> cache-redis</span><span role="cell">redis</span><span role="cell" class="status success">✓ Succeeded</span><span role="cell">8s</span><span role="cell">5h 02m</span><span role="cell">231 MiB</span></div>
+            <div class="job-row" role="row"><span role="cell"><b>Restore</b> staging-db</span><span role="cell">mariadb</span><span role="cell" class="status success">✓ Succeeded</span><span role="cell">61s</span><span role="cell">19h 41m</span><span role="cell" class="dim">—</span></div>
           </div>
 
           <details class="chart-data">
@@ -414,6 +415,7 @@ app-postgres   postgres   0 2 * * *     Ready   <span class="ok">True</span>
               <li>CR not Ready for 15 minutes</li>
               <li>Last Job failed</li>
               <li>Backup aging (8h) or stale (36h)</li>
+              <li>Backup much smaller than last week (empty or partial dump)</li>
               <li>CronJob scheduled but no Job finished</li>
               <li>Missed CronJob schedule</li>
             </ul>
