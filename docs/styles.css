@@ -907,7 +907,7 @@ pre .c {
 
 .dash-stats {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0.6rem;
   margin-bottom: 0.6rem;
 }
@@ -1136,7 +1136,7 @@ pre .c {
 
 .job-row {
   display: grid;
-  grid-template-columns: 1.6fr 1fr 1fr 0.7fr 0.9fr;
+  grid-template-columns: 1.6fr 0.9fr 1fr 0.7fr 0.9fr 0.9fr;
   gap: 0.75rem;
   padding: 0.55rem 0;
   border-top: 1px solid var(--line);
@@ -1158,6 +1158,10 @@ pre .c {
 
 .status.success {
   color: var(--ok);
+}
+
+.job-row .dim {
+  color: var(--dim);
 }
 
 .chart-data {
@@ -1449,7 +1453,8 @@ pre .c {
   }
 
   .job-row > :nth-child(2),
-  .job-row > :nth-child(5) {
+  .job-row > :nth-child(5),
+  .job-row > :nth-child(6) {
     display: none;
   }
 }

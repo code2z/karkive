@@ -85,6 +85,7 @@
 - [x] Custom metrics per Backup/Restore (last success, duration, failures)
 - [x] Alerts for missed schedules and failed Jobs
 - [x] Grafana dashboard
+- [x] Dashboard redesign: health row of status tiles (size drops and no-finished-job added), last stored object in the table, a backup size row (size over time and share of the 7-day max), and one color set that passes 3:1 on Grafana's light and dark themes (blue Backup, orange Restore, green/amber/red status only)
 
 ### MariaDB
 
