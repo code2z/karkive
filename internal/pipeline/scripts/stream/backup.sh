@@ -129,7 +129,13 @@ if [ "${s3_enabled}" = true ]; then
   DEST="${S3_PREFIX}/${NAME}"
   log "streaming ${ENGINE} dump → ${DEST} (zstd level ${LVL}, ${ENCRYPTION_METHOD})"
   t=$(date +%s)
-  run_dump | encrypt_stream | rclone rcat --s3-chunk-size "${RCLONE_S3_CHUNK_SIZE}" "${DEST}"
+  # set +e so pipefail cannot skip log_rclone_err before the EXIT trap runs.
+  set +e
+  run_dump | encrypt_stream | rclone rcat --s3-chunk-size "${RCLONE_S3_CHUNK_SIZE}" "${DEST}" 2> "${RUN_DIR}/rclone.err"
+  ec=$?
+  set -e
+  log_rclone_err
+  [ "${ec}" -eq 0 ] || exit "${ec}"
   size="$(s3_size "${NAME}")"
   if [ -z "${size}" ] || [ "${size}" -eq 0 ]; then
     die "upload of ${NAME} not found after rcat"
@@ -137,7 +143,12 @@ if [ "${s3_enabled}" = true ]; then
   log "uploaded ${NAME} ($(human "${size}")) in $(elapsed "$t")"
   report_object "${S3_PATH%/}/${NAME}" "${size}" "$(( $(date +%s) - t ))"
   if [ -n "${META:-}" ]; then
-    printf '%s\n' "${META}" | rclone rcat "${S3_PREFIX}/${BASE}.meta" || log "WARN: could not upload ${BASE}.meta"
+    set +e
+    printf '%s\n' "${META}" | rclone rcat "${S3_PREFIX}/${BASE}.meta" 2> "${RUN_DIR}/rclone-meta.err"
+    ec=$?
+    set -e
+    log_rclone_err "${RUN_DIR}/rclone-meta.err"
+    [ "${ec}" -eq 0 ] || log "WARN: could not upload ${BASE}.meta"
   fi
   # 4. S3 retention (best effort, never fails a backup that is already uploaded). The pattern matches .gpg and .age objects and the .meta sidecars.
   s3_prune "${INCLUDE}"

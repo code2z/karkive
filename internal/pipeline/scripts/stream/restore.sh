@@ -42,7 +42,14 @@ OBJ_SIZE="${OBJ_SIZE:-0}"
 log "restoring ${SRC} ($(human "${OBJ_SIZE}"))"
 
 fetch() {
-  rclone cat "${SRC}" | decrypt_stream
+  # Capture rclone stderr into log()/PVC even when the download pipe fails.
+  local ec=0
+  set +e
+  rclone cat "${SRC}" 2> "${RUN_DIR}/rclone.err" | decrypt_stream
+  ec=$?
+  set -e
+  log_rclone_err
+  return "${ec}"
 }
 
 drop_allowed() { truthy "${DROP_DATABASE_IF_EXISTS:-false}"; }
