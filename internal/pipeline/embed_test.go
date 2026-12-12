@@ -394,7 +394,7 @@ func TestStreamScriptsSupportAge(t *testing.T) {
 	}
 	for _, want := range []string{
 		`age --decrypt --identity "${AGE_IDENTITY_FILE}"`,
-		`rclone cat "${SRC}" | decrypt_stream`,
+		`rclone cat "${SRC}" 2> "${RUN_DIR}/rclone.err" | decrypt_stream`,
 		`INCLUDE="pg_dump-*.${ENC_EXT}"`,
 		`INCLUDE="mysqldump-*.${ENC_EXT}"`,
 		`INCLUDE="redisdump-*.${ENC_EXT}"`,
