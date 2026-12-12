@@ -186,6 +186,18 @@ need_scratch() {
   log "scratch: ${what} needs about $(human "${need}"); $(human "${free}") free"
 }
 
+# Copy rclone stderr into log()/PVC (and stderr). Empty files are skipped.
+# Call after every rclone that can fail the Job so RequestTimeTooSkewed and similar
+# survive Job TTL (PVC logs) and Fluentd (container stderr via log()).
+log_rclone_err() {
+  local file="${1:-${RUN_DIR}/rclone.err}"
+  [ -f "${file}" ] && [ -s "${file}" ] || return 0
+  while IFS= read -r line || [ -n "${line}" ]; do
+    [ -n "${line}" ] || continue
+    log "rclone: ${line}"
+  done < "${file}"
+}
+
 # Size in bytes of one object (empty when missing).
 s3_size() {
   rclone lsf --files-only --format s --include "$1" "${S3_PREFIX}/" 2>/dev/null | head -n 1
@@ -197,7 +209,8 @@ s3_prune() {
   log "pruning ${S3_PREFIX}/ objects matching ${include} older than ${days}d"
   local listing="${RUN_DIR}/expired"
   if ! rclone lsf --files-only --include "${include}" --min-age "${days}d" "${S3_PREFIX}/" > "${listing}" 2> "${RUN_DIR}/lsf.err"; then
-    log "WARN: listing for prune failed; leaving old objects for the next run: $(tail -n 3 "${RUN_DIR}/lsf.err" | tr '\n' ' ')"
+    log_rclone_err "${RUN_DIR}/lsf.err"
+    log "WARN: listing for prune failed; leaving old objects for the next run"
     return 0
   fi
   if [ ! -s "${listing}" ]; then
@@ -210,7 +223,8 @@ s3_prune() {
   if rclone delete --files-from-raw "${listing}" "${S3_PREFIX}/" 2> "${RUN_DIR}/delete.err"; then
     log "prune: removed $(wc -l < "${listing}") object(s)"
   else
-    log "WARN: some deletes failed; they are retried on the next run: $(tail -n 3 "${RUN_DIR}/delete.err" | tr '\n' ' ')"
+    log_rclone_err "${RUN_DIR}/delete.err"
+    log "WARN: some deletes failed; they are retried on the next run"
   fi
   return 0
 }
